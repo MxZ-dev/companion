@@ -3,6 +3,7 @@ mod capture;
 mod db;
 mod files;
 mod keys;
+mod setup;
 mod windows;
 
 use tauri::Manager;
@@ -44,6 +45,7 @@ pub fn run() {
             capture::saved_snip_url,
             capture::delete_saved_snip,
             ai::ollama_status,
+            setup::install_brain,
             ai::ask_local,
             ai::ask_cloud,
             ai::shots_from_saved,

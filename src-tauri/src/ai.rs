@@ -9,7 +9,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
-const OLLAMA: &str = "http://127.0.0.1:11434";
+pub const OLLAMA: &str = "http://127.0.0.1:11434";
 const CLAUDE_URL: &str = "https://api.anthropic.com/v1/messages";
 const CLAUDE_MODEL: &str = "claude-opus-5-5";
 
@@ -36,8 +36,8 @@ pub fn shots_from_saved(app: AppHandle, files: Vec<String>) -> Result<Vec<u64>, 
 
 #[derive(Serialize)]
 pub struct OllamaStatus {
-    running: bool,
-    models: Vec<String>,
+    pub running: bool,
+    pub models: Vec<String>,
 }
 
 #[tauri::command]

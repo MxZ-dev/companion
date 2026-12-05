@@ -65,15 +65,24 @@ Voices marked "online" are spoken by Google's servers, so Pip prefers voices tha
 
 ## Setting up the brain
 
-1. Install Ollama from https://ollama.com.
-2. Pull a model that can see pictures:
+Pip sets up its own brain. On first launch (or later in **Privacy > Pip's brain**), Pip explains what it will download and waits for you to click **Yes, set up my brain**. Then it:
 
-   ```bash
-   ollama pull qwen2.5vl
-   ```
+1. downloads Ollama from ollama.com and installs it:
+   - **macOS:** unzips the Ollama app into Applications (macOS 14 or newer).
+   - **Windows:** runs Ollama's installer quietly, just for your user, so no admin rights are needed.
+   - **Linux:** runs Ollama's install script; your system asks for your password.
+2. starts Ollama.
+3. downloads `gemma3:4b`, a small model that can look at snips (about 3 GB).
 
-   Smaller options are `gemma3:4b` and `moondream`. You can pick the model in the Privacy section of Pip's tab.
-3. *(Optional)* For cloud answers, create an API key at https://console.anthropic.com and paste it in **Privacy > Cloud AI**. Cloud requests use `claude-opus-5-5` at low effort.
+A progress bar shows each step. If Ollama is already installed, Pip only starts it and gets a model.
+
+To do it by hand instead, install Ollama from https://ollama.com and run `ollama pull gemma3:4b` (or `qwen2.5vl` for a bigger, smarter model). You can pick the model in Privacy.
+
+*(Optional)* For cloud answers, create an API key at https://console.anthropic.com and paste it in **Privacy > Cloud AI**. Cloud requests use `claude-opus-5-5` at low effort.
+
+### The Chrome extension on a Mac or PC
+
+The extension also works in Chrome on macOS and Windows. Chrome's built-in AI is usually available there, so the brain is one click. If it isn't, Pip shows a command for **Terminal** (Mac) or **PowerShell** (Windows) that installs Ollama, lets Chrome talk to it and gets a small model.
 
 ## Developing
 

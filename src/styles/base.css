@@ -81,3 +81,6 @@ input[type=text],input[type=password],input:not([type]),select,textarea{font:15p
 .pbar{height:10px;border-radius:999px;background:var(--soft);overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);transition:width .3s}
 .brain{display:grid;gap:8px;font-size:14px}
 input[type=range]{width:100%;accent-color:var(--ink)}
+.pbar.busy i{width:30%!important;animation:pbusy 1.2s ease-in-out infinite alternate}
+@keyframes pbusy{from{transform:translateX(-20%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion:reduce){.pbar.busy i{animation:none}}

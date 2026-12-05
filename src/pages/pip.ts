@@ -93,10 +93,10 @@ const addRem = async (r: Rem) => { const rems = (await get<Rem[]>("rems")) || []
 const addNote = async (t: string) => { const notes = (await get<Note[]>("notes")) || []; notes.unshift({ id: newId(), t, at: Date.now() }); await put("notes", notes); };
 
 /* ---------- the router ---------- */
-const BRAIN_OFF = inExt
-  ? "My on-device brain isn't running yet. Install Ollama (on a Chromebook, in the Linux terminal), then run \"ollama pull moondream\". Or tick \"Use cloud AI\" in the ask bar."
-  : "My on-device brain isn't running yet. Install Ollama (ollama.com), then run \"ollama pull qwen2.5vl\". Or tick \"Use cloud AI\" in the ask bar.";
-const NEED_BRAIN = "I need a brain to answer that. Want me to help set one up? It takes one paste in the Linux terminal.";
+const BRAIN_OFF = "My on-device brain isn't running yet. Install Ollama (on a Chromebook, in the Linux terminal), then run \"ollama pull moondream\". Or tick \"Use cloud AI\" in the ask bar.";
+const NEED_BRAIN = inExt
+  ? "I need a brain to answer that. Want me to help set one up? It takes one paste in a terminal."
+  : "I need a brain to answer that. Want me to set one up? I'll ask before downloading anything.";
 const ORIGIN_BLOCKED = "Ollama is running but won't talk to Chrome yet. Set OLLAMA_ORIGINS=chrome-extension://* for Ollama and restart it (the README has the exact steps).";
 
 const think = async (msg: AskMsg) => {
@@ -161,7 +161,8 @@ const think = async (msg: AskMsg) => {
     const err = String(e);
     if (msg.forCompare) void send("pip:answer", { for: "compare", text: "I couldn't compare them this time. Check my bubble for why.", cloud: msg.cloud });
     setState("sleepy", false);
-    if (err === "ollama-off") say(BRAIN_OFF, { stay: true, actions: [{ label: "Got it", run: hush }] });
+    if (!inExt && (err === "ollama-off" || err === "no-model")) say(NEED_BRAIN, { stay: true, actions: [{ label: "Set up my brain", run: () => { hush(); void call("open_tab", { section: "privacy" }); } }, { label: "Not now", run: hush }] });
+    else if (err === "ollama-off") say(BRAIN_OFF, { stay: true, actions: [{ label: "Got it", run: hush }] });
     else if (err === "no-model") say("Ollama is running, but I need a model that can see pictures. Run \"ollama pull qwen2.5vl\" and ask me again.", { stay: true, actions: [{ label: "Got it", run: hush }] });
     else if (err === "no-brain") say(NEED_BRAIN, { stay: true, actions: [{ label: "Set up my brain", run: () => { hush(); void call("open_tab", { section: "privacy" }); } }, { label: "Not now", run: hush }] });
     else if (err === "nano-downloadable") offerDownload(msg);
