@@ -12,14 +12,17 @@ export const inExt = !inTauri && typeof chrome !== "undefined" && !!chrome.runti
 export const extTab = Number(new URLSearchParams(location.hash.slice(1)).get("tab") ?? -1);
 
 export type Shot = { id: number; thumb: string };
-export type Settings = { scope: "snip" | "window" | "screen" | null; voice: boolean; askCloud: boolean; sound: boolean; model: string };
+export type Settings = {
+  scope: "snip" | "window" | "screen" | null; voice: boolean; askCloud: boolean; sound: boolean; model: string;
+  brain: "auto" | "chrome" | "ollama"; voiceName: string; voicePitch: number; voiceRate: number; babble: boolean;
+};
 export type Rem = { id: number; t: string; due: number; kind: "rem" | "alarm" | "timer"; done: boolean; fired?: boolean };
 export type Note = { id: number; t: string; at: number };
 export type Snip = { id: number; file: string; label: string; at: number; thumb?: string };
 export type AskMsg = { q: string; cloud: boolean; shots?: number[]; files?: string[]; forCompare?: boolean };
 
 const DEFAULTS: Record<string, unknown> = {
-  settings: { scope: null, voice: false, askCloud: true, sound: true, model: "" },
+  settings: { scope: null, voice: false, askCloud: true, sound: true, model: "", brain: "auto", voiceName: "", voicePitch: 1.55, voiceRate: 1.08, babble: true },
   look: {},
   notes: [],
   rems: [],

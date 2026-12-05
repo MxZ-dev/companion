@@ -33,34 +33,27 @@ To use Pip:
 - Or click Pip's icon in the toolbar.
 - Click Pip to open its tab. Drag Pip to move it, and double-click to put it back in the corner.
 
-### Give it a brain (optional)
+### Give it a brain
 
-1. Turn on Linux under **Settings → About ChromeOS → Developers**.
-2. In the Linux **Terminal**, install Ollama and a small model that can see pictures:
+Pip sets up its own brain during setup. You can also do it later from **Privacy** in Pip's tab. It picks whichever of these works on your device:
 
-   ```bash
-   curl -fsSL https://ollama.com/install.sh | sh
-   ```
+1. **Chrome's built-in AI (Gemini Nano).** On devices that have it, such as Chromebook Plus and computers with 16 GB of RAM or a good GPU, Pip asks, "Can I download my brain?" Say yes, and Chrome downloads the model once, with a progress bar. Nothing else to install, and your questions never leave the device.
+2. **Ollama in Linux.** On other Chromebooks, Pip shows one command with a **Copy** button. Paste it into the Linux **Terminal** (<kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>) and press Enter. The command:
+   - installs Ollama
+   - lets Chrome talk to it (`OLLAMA_ORIGINS`)
+   - downloads the small `moondream` model
 
-   ```bash
-   ollama pull moondream
-   ```
+   Pip notices by itself when it's ready. If Ollama is already installed but blocks Chrome, Pip shows the shorter command that fixes just that.
 
-3. Let Chrome talk to Ollama, then restart Ollama:
+Pip looks for Ollama at `127.0.0.1`, `localhost` and `penguin.linux.test`.
 
-   ```bash
-   sudo mkdir -p /etc/systemd/system/ollama.service.d
-   ```
+### Voice and sounds
 
-   ```bash
-   printf '[Service]\nEnvironment="OLLAMA_ORIGINS=chrome-extension://*"\n' | sudo tee /etc/systemd/system/ollama.service.d/pip.conf
-   ```
+Under **Look → Voice** you can:
+- pick a voice preset (Squeaky, Bubbly, Soft or Calm) or any voice on your system
+- set pitch and speed, then press **Try it**
 
-   ```bash
-   sudo systemctl daemon-reload && sudo systemctl restart ollama
-   ```
-
-Pip tries `127.0.0.1`, `localhost` and `penguin.linux.test`. **Privacy** in Pip's tab shows whether it found Ollama.
+Voices marked "online" are spoken by Google's servers, so Pip prefers voices that run on your device. When voice is off, Pip makes a soft little babble while its speech bubble types out. Sound effects play slightly higher and quicker, so they sound cuter.
 
 ### What's different from the desktop app
 

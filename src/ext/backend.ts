@@ -5,11 +5,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { emitLocal, send, extTab } from "../lib/api";
 import { fireDueNow } from "./remind";
-import { allowed, pickModel, claudeBody, claudeText, ollamaLines, type Kind } from "./logic";
+import { nanoStatus, nanoDownload, nanoAsk } from "./nano";
+import { allowed, chooseBrain, type Brain, pickModel, claudeBody, claudeText, ollamaLines, type Kind } from "./logic";
 
 const L = chrome.storage.local, S = chrome.storage.session;
 const DEFAULTS: Record<string, unknown> = {
-  settings: { scope: null, voice: false, askCloud: true, sound: true, model: "" },
+  settings: { scope: null, voice: false, askCloud: true, sound: true, model: "", brain: "auto", voiceName: "", voicePitch: 1.55, voiceRate: 1.08, babble: true },
   look: {}, notes: [], rems: [], snips: [],
 };
 
@@ -74,7 +75,10 @@ const ollamaStatus = async () => {
   for (const base of ollamaBase ? [ollamaBase, ...OLLAMA] : OLLAMA) {
     try {
       const r = await fetch(base + "/api/tags", { signal: AbortSignal.timeout(1500) });
-      if (r.status === 403) return { running: true, models: [] as string[], blocked: true };
+      // Chrome only sends its origin on some requests, and Ollama only blocks requests that carry
+      // one. Answering uses POST, which always does, so check with a POST too.
+      const probe = await fetch(base + "/api/tags", { method: "POST", signal: AbortSignal.timeout(1500) }).catch(() => null);
+      if (r.status === 403 || probe?.status === 403) return { running: true, models: [] as string[], blocked: true };
       const v = await r.json();
       ollamaBase = base;
       return { running: true, models: ((v.models ?? []) as { name: string }[]).map((m) => m.name), blocked: false };
@@ -91,11 +95,12 @@ const PERSONA = "You are Pip, a small, friendly buddy that floats at the edge of
 
 const askLocal = async (id: number, q: string, shots: number[]) => {
   const imgs = await takeShots(shots);
-  const st = await ollamaStatus();
-  if (!st.running) throw "ollama-off";
-  if (st.blocked) throw "ollama-origin";
-  const chosen = ((await dbGet("settings")) as { model: string }).model || pickModel(st.models, imgs.length > 0);
-  if (!chosen) throw "no-model";
+  const S = (await dbGet("settings")) as { model?: string; brain?: Brain };
+  const [nano, st] = await Promise.all([nanoStatus(), ollamaStatus()]);
+  const brain = chooseBrain(nano, st, imgs.length > 0, S.brain);
+  if (brain === "nano") return nanoAsk(PERSONA, q, imgs, (t) => emitLocal("pip:token", { id, text: t }));
+  if (brain !== "ollama") throw brain;
+  const chosen = S.model || pickModel(st.models, imgs.length > 0)!;
   const res = await fetch(ollamaBase + "/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -149,6 +154,9 @@ const H: Record<string, (a: Args) => unknown> = {
   },
   remove_api_key: () => L.remove("apikey"),
   ollama_status: ollamaStatus,
+  brain_status: async () => ({ nano: await nanoStatus(), ollama: await ollamaStatus() }),
+  // must come straight from a click: Chrome only starts the download for a user action
+  brain_download: () => nanoDownload((f) => emitLocal("pip:brain-progress", f)),
   ask_local: (a) => askLocal(a.id, a.q, a.shots ?? []),
   ask_cloud: (a) => askCloud(a.q, a.shots ?? []),
 

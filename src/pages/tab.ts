@@ -3,6 +3,8 @@
 import "../styles/base.css";
 import { DEF, figSvg, PRESETS, ORBC, OACCS, FACES, BODIES, HAIRS, HAIRC, HOODC, SKINS, EYES, ACCS } from "../character/draw.js";
 import { play, setSound } from "../fx/sound";
+import { PRESETS as VOICES, voices, speak, pickVoice } from "../fx/voice";
+import { mountBrain } from "../ui/brainSetup";
 import { fmtDuration, fmtWhen, whenIn } from "../lib/brain";
 import { call, on, send, get, put, settings, saveSettings, newId, esc, SCOPES, KEY_HOME, inExt, type Note, type Rem, type Snip, type Settings } from "../lib/api";
 
@@ -14,6 +16,7 @@ const body = $("tbody");
 let section: Section = "notes";
 let notes: Note[] = [], rems: Rem[] = [], snips: Snip[] = [], S: Settings, look: Record<string, any> = { ...DEF };
 let picked: number[] = [], verdict: { text: string; cloud: boolean } | null = null, comparing = false;
+let stopBrain = () => {};
 let confirmForget = false, confirmCloud = false, keyMsg = "", keySaved = false, brain: { running: boolean; models: string[]; blocked?: boolean } = { running: false, models: [] };
 const thumbs = new Map<string, string>();
 
@@ -40,11 +43,13 @@ const thumbOf = async (file: string) => {
 const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const chips = (list: [string, string][], key: string) => `<div class="chips">${list.map(([v, l]) => `<button class="chip" data-look="${key}" data-v="${v}" aria-pressed="${look[key] === v}">${esc(l)}</button>`).join("")}</div>`;
 const swatches = (list: string[], key: string) => `<div class="swatches">${list.map((c) => `<button class="swc" data-look="${key}" data-v="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${look[key] === c}"></button>`).join("")}</div>`;
+const stog = (key: string, on: boolean, label: string) => `<div class="sw">${label}<button class="tog" role="switch" data-stog="${key}" aria-checked="${on}" aria-label="${label}"></button></div>`;
 const tog = (key: string, on: boolean, label: string) => `<div class="sw">${label}<button class="tog" role="switch" data-tog="${key}" aria-checked="${on}" aria-label="${label}"></button></div>`;
 
 /* ---------- section bodies ---------- */
 const render = async () => {
   renderTabs();
+  stopBrain(); stopBrain = () => {};
   if (section === "notes") {
     body.innerHTML = `<form class="add" data-f="note"><input name="t" placeholder="Write a note..." aria-label="New note"><button class="btn">Add</button></form>` +
       (notes.length ? notes.map((n) => `<div class="item"><div class="t">${esc(n.t)}<small>${fmtWhen(n.at)}</small></div><button class="del" data-del="note" data-id="${n.id}" aria-label="Delete note">&#x2715;</button></div>`).join("")
@@ -81,26 +86,38 @@ const render = async () => {
       <div class="lbl">Body</div>${chips(BODIES, "body")}` +
       (orb ? `<div class="lbl">Colour</div>${swatches(ORBC, "orb")}<div class="lbl">Face</div>${chips(FACES, "face")}<div class="lbl">Eyes</div>${chips(EYES, "eyes")}<div class="lbl">Accessory</div>${chips(OACCS, "oacc")}${tog("hands", !!look.hands, "Floating hands")}${tog("glow", !!look.glow, "Soft glow")}`
         : `<div class="lbl">Hair</div>${chips(HAIRS, "hair")}${swatches(HAIRC, "hairC")}<div class="lbl">Hoodie</div>${swatches(HOODC, "hood")}<div class="lbl">Skin</div>${swatches(SKINS, "skin")}<div class="lbl">Eyes</div>${chips(EYES, "eyes")}<div class="lbl">Accessory</div>${chips(ACCS, "acc")}`) +
-      tog("cheeks", !!look.cheeks, "Blush") + `<button class="btn ghost" data-act="resetLook">Back to plain black and white</button>`;
+      tog("cheeks", !!look.cheeks, "Blush") + `<button class="btn ghost" data-act="resetLook">Back to plain black and white</button>` +
+      `<div class="lbl">Voice</div>${stog("voice", S.voice, "Read replies out loud")}${stog("babble", S.babble, "Cute babble in text bubbles")}
+      <div class="chips">${VOICES.map((p) => `<button class="chip" data-vpreset="${p.id}" aria-pressed="${Math.abs(S.voicePitch - p.pitch) < 0.01 && Math.abs(S.voiceRate - p.rate) < 0.01}">${p.label}</button>`).join("")}</div>
+      <select id="voiceName" aria-label="Voice"><option value="">Automatic (a nice one on this device)</option></select>
+      <label class="sw">Pitch<input type="range" id="vp" min="0.5" max="2" step="0.05" value="${S.voicePitch}" aria-label="Pitch"></label>
+      <label class="sw">Speed<input type="range" id="vr" min="0.7" max="1.4" step="0.02" value="${S.voiceRate}" aria-label="Speed"></label>
+      <button class="btn" data-act="tryVoice">Try it</button>`;
+    const sel = body.querySelector<HTMLSelectElement>("#voiceName")!, list = await voices(), auto = pickVoice(list);
+    sel.insertAdjacentHTML("beforeend", list.filter((v) => /^en/i.test(v.lang)).concat(list.filter((v) => !/^en/i.test(v.lang)))
+      .map((v) => `<option value="${esc(v.name)}" ${S.voiceName === v.name ? "selected" : ""}>${esc(v.name)}${v.localService ? "" : " (online: Google hears the words)"}${!S.voiceName && auto === v ? " *" : ""}</option>`).join(""));
   }
   if (section === "privacy") {
     keySaved = await call<boolean>("has_api_key");
     brain = await call<typeof brain>("ollama_status");
     body.innerHTML = `<div class="lbl">What Pip can see</div>` +
       SCOPES.map(([k, t, d]) => `<button class="opt" role="radio" data-scope="${k}" aria-checked="${S.scope === k}"><span class="dot"></span><span><b>${t}</b><small>${d}</small></span></button>`).join("") +
-      `<div class="lbl">Voice and sound</div>${tog("voice", S.voice, "Read replies out loud")}${tog("sound", S.sound, "Little sound effects")}
-      <div class="lbl">On-device brain (Ollama)</div>
-      <div class="status"><i class="${brain.running && !brain.blocked ? "on" : ""}"></i>${brain.blocked ? "Running, but it won't talk to Chrome yet." : brain.running ? `Running${brain.models.length ? `, ${brain.models.length} model${brain.models.length > 1 ? "s" : ""}` : ", no models yet"}` : inExt ? "Not running. On a Chromebook, install it in the Linux terminal." : "Not running. Install it from ollama.com."}</div>` +
-      (brain.blocked ? `<p class="lbl">Allow Chrome in the Linux terminal, then restart Ollama:<br><code>OLLAMA_ORIGINS=chrome-extension://*</code> (see the README).</p>` : "") +
+      `<div class="lbl">Voice and sound</div>${tog("voice", S.voice, "Read replies out loud")}${tog("sound", S.sound, "Little sound effects")}<p class="lbl" style="margin:0">Pick Pip's voice under Look.</p>
+      <div class="lbl">Pip's brain (on this device)</div><div class="brain" id="brainBox"></div>` +
       (brain.models.length ? `<select id="model" aria-label="Model"><option value="">Pick automatically</option>${brain.models.map((m) => `<option ${S.model === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "") +
       `<div class="lbl">Cloud AI (optional)</div>${tog("askCloud", S.askCloud, "Ask me before every cloud question")}
       <div class="add"><input type="password" id="key" placeholder="${keySaved ? (inExt ? "Key saved in this browser" : "Key saved in your keychain") : "Anthropic API key"}" aria-label="Anthropic API key" autocomplete="off"><button class="btn" data-act="saveKey">Save</button>${keySaved ? `<button class="btn ghost" data-act="removeKey">Remove</button>` : ""}</div>
       ${keyMsg ? `<p class="lbl" role="status">${esc(keyMsg)}</p>` : ""}<div class="safe">${check}Pip's brain runs on this computer. Snips are deleted right after Pip looks, unless you press Save. Cloud AI only gets the one question you send it.</div>` +
-      (confirmForget ? `<div class="confirm"><b>Forget everything?</b>This deletes all notes, reminders, timers, saved snips and your API key. It can't be undone.<div class="add"><button class="btn ghost" data-act="forgetNo" style="flex:1">Keep it</button><button class="btn danger" data-act="forgetYes" style="flex:1">Forget everything</button></div></div>` : `<button class="btn danger" data-act="forget">Forget everything</button>`);
+      "" + (confirmForget ? `<div class="confirm"><b>Forget everything?</b>This deletes all notes, reminders, timers, saved snips and your API key. It can't be undone.<div class="add"><button class="btn ghost" data-act="forgetNo" style="flex:1">Keep it</button><button class="btn danger" data-act="forgetYes" style="flex:1">Forget everything</button></div></div>` : `<button class="btn danger" data-act="forget">Forget everything</button>`);
+    stopBrain = mountBrain(body.querySelector<HTMLElement>("#brainBox")!, () => void send("pip:say", { text: "I have a brain now! Ask me anything.", state: "excited" }));
   }
 };
 
 /* ---------- actions ---------- */
+const tryVoice = () => {
+  const line = `Hi! I'm ${look.name || "Pip"}. Do I sound cute?`;
+  void speak(line, S);
+};
 const saveLook = async (patch: Record<string, unknown>) => { look = { ...look, ...patch }; await put("look", look); render(); };
 $("tabs").addEventListener("click", (e) => { const b = (e.target as Element).closest<HTMLElement>("[data-t]"); if (b) { section = b.dataset.t as Section; confirmForget = confirmCloud = false; keyMsg = ""; render(); } });
 $("tabX").onclick = () => call("close_tab");
@@ -118,6 +135,8 @@ body.addEventListener("submit", async (e) => {
 body.addEventListener("change", async (e) => {
   const el = e.target as HTMLElement;
   if (el.id === "nm") return saveLook({ name: (el as HTMLInputElement).value.trim() || "Pip" });
+  if (el.id === "voiceName") { S = { ...S, voiceName: (el as HTMLSelectElement).value }; await saveSettings({ voiceName: S.voiceName }); return tryVoice(); }
+  if (el.id === "vp" || el.id === "vr") { const k = el.id === "vp" ? "voicePitch" : "voiceRate", v = +(el as HTMLInputElement).value; S = { ...S, [k]: v }; await saveSettings({ [k]: v }); return tryVoice(); }
   if (el.id === "model") { S = { ...S, model: (el as HTMLSelectElement).value }; await saveSettings({ model: S.model }); }
   const c = el.closest<HTMLInputElement>("[data-chk]");
   if (c) { const r = rems.find((r) => r.id === +c.dataset.chk!); if (r) { r.done = c.checked; await put("rems", rems); if (r.done) play("correct"); render(); } }
@@ -138,6 +157,10 @@ body.addEventListener("click", async (e) => {
   if (p) { const id = +p.dataset.pick!; picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-2); verdict = null; return render(); }
   const sc = t.closest<HTMLElement>("[data-scope]");
   if (sc) { S = { ...S, scope: sc.dataset.scope as Settings["scope"] }; await saveSettings({ scope: S.scope }); render(); const name = SCOPES.find((s) => s[0] === S.scope)![1].toLowerCase(); return send("pip:say", { text: `Okay. From now on I can see: ${name}.`, state: "happy" }); }
+  const st = t.closest<HTMLElement>("[data-stog]");
+  if (st) { const k = st.dataset.stog as "voice" | "babble"; S = { ...S, [k]: !S[k] }; await saveSettings({ [k]: S[k] }); return render(); }
+  const vp = t.closest<HTMLElement>("[data-vpreset]");
+  if (vp) { const p = VOICES.find((p) => p.id === vp.dataset.vpreset)!; S = { ...S, voicePitch: p.pitch, voiceRate: p.rate }; await saveSettings({ voicePitch: p.pitch, voiceRate: p.rate }); await render(); return tryVoice(); }
   const tg = t.closest<HTMLElement>("[data-tog]");
   if (tg) {
     const k = tg.dataset.tog!;
@@ -164,6 +187,7 @@ body.addEventListener("click", async (e) => {
     confirmCloud = false; comparing = true; verdict = null; render();
     void send("pip:ask", { q: "Compare these two snips from my screen. Say what's different, then give your pick and why in two or three sentences.", cloud, files, forCompare: true });
   }
+  if (a === "tryVoice") return tryVoice();
   if (a === "resetLook") return saveLook({ ...DEF, name: look.name });
   if (a === "saveKey") {
     const k = (document.getElementById("key") as HTMLInputElement).value.trim();

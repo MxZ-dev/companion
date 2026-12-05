@@ -29,7 +29,7 @@ type Frame = { el: HTMLIFrameElement; ready: Promise<void>; done: () => void };
     const el = document.createElement("iframe");
     el.src = chrome.runtime.getURL(`${label}.html#tab=${tab}`);
     el.title = label === "pip" ? "Pip" : `Pip ${label}`;
-    el.allow = "autoplay";
+    el.allow = "autoplay; language-model; clipboard-write";
     el.style.cssText = `position:fixed;border:0;margin:0;padding:0;background:transparent;color-scheme:light;pointer-events:none;${STYLE[label]};${label === "pip" ? "" : "display:none"}`;
     root.append(el);
     return (frames[label] = { el, ready, done });

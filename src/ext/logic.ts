@@ -59,3 +59,25 @@ export const fireDue = (rems: Rem[], now = Date.now()) => {
 
 export const dingLine = (r: Rem) =>
   r.kind === "timer" ? `Ding! Your ${r.t} is done.` : r.kind === "alarm" ? "Wakey wakey! Your alarm is ringing." : `Reminder: ${r.t}`;
+
+export type Brain = "auto" | "chrome" | "ollama";
+type NanoIn = { state: string; images: boolean };
+type OllamaIn = { running: boolean; blocked: boolean; models: string[] };
+
+/**
+ * Which on-device brain answers: Chrome's built-in AI or Ollama. Returns the brain,
+ * or the error Pip turns into a friendly offer to set one up.
+ */
+export const chooseBrain = (nano: NanoIn, ollama: OllamaIn, needImages: boolean, pref: Brain = "auto"): "nano" | "ollama" | string => {
+  const nanoOk = nano.state === "available" && (!needImages || nano.images);
+  const ollamaOk = ollama.running && !ollama.blocked && !!pickModel(ollama.models, needImages);
+  if (pref !== "ollama" && nanoOk) return "nano";
+  if (pref !== "chrome" && ollamaOk) return "ollama";
+  if (nanoOk) return "nano";
+  if (ollama.running && ollama.blocked) return "ollama-origin";
+  if (ollama.running && ollama.models.length === 0) return "no-model";
+  if (ollama.running && needImages && !pickModel(ollama.models, true)) return "no-model";
+  if (nano.state === "downloadable" || nano.state === "downloading") return "nano-downloadable";
+  if (needImages && nano.state === "available") return "nano-no-images";
+  return "no-brain";
+};

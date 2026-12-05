@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowed, pickModel, claudeBody, claudeText, ollamaLines, fireDue, dingLine } from "./logic";
+import { allowed, chooseBrain, pickModel, claudeBody, claudeText, ollamaLines, fireDue, dingLine } from "./logic";
 import type { Rem } from "../lib/api";
 
 describe("privacy scope", () => {
@@ -64,5 +64,28 @@ describe("reminders", () => {
     expect(left[0].fired).toBe(true);
     expect(fireDue(left, now).due).toEqual([]);
     expect(dingLine(rems[0])).toMatch(/Ding/);
+  });
+});
+
+describe("which brain answers", () => {
+  const off = { running: false, blocked: false, models: [] as string[] };
+  const ollama = { running: true, blocked: false, models: ["moondream:latest"] };
+  const nanoNo = { state: "unavailable", images: false };
+  const nanoYes = { state: "available", images: true };
+  it("prefers Chrome's built-in AI, then Ollama", () => {
+    expect(chooseBrain(nanoYes, ollama, false)).toBe("nano");
+    expect(chooseBrain(nanoNo, ollama, true)).toBe("ollama");
+    expect(chooseBrain(nanoYes, ollama, false, "ollama")).toBe("ollama");
+  });
+  it("uses Ollama for pictures when the built-in model can't see", () => {
+    expect(chooseBrain({ state: "available", images: false }, ollama, true)).toBe("ollama");
+    expect(chooseBrain({ state: "available", images: false }, off, true)).toBe("nano-no-images");
+  });
+  it("explains what's missing", () => {
+    expect(chooseBrain(nanoNo, off, false)).toBe("no-brain");
+    expect(chooseBrain({ state: "downloadable", images: true }, off, false)).toBe("nano-downloadable");
+    expect(chooseBrain(nanoNo, { ...ollama, blocked: true }, false)).toBe("ollama-origin");
+    expect(chooseBrain(nanoNo, { ...ollama, models: [] }, false)).toBe("no-model");
+    expect(chooseBrain(nanoNo, { ...ollama, models: ["llama3.2:3b"] }, true)).toBe("no-model");
   });
 });

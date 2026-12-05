@@ -3,7 +3,8 @@
 import "../styles/base.css";
 import { DEF, figSvg } from "../character/draw.js";
 import { particles } from "../fx/particles";
-import { play, setSound } from "../fx/sound";
+import { play, setSound, babble } from "../fx/sound";
+import { speak as voiceSpeak } from "../fx/voice";
 import { understand, fmtDuration, fmtWhen } from "../lib/brain";
 import { call, on, send, get, put, settings, newId, inTauri, inExt, KEY_HOME, type AskMsg, type Rem, type Note, type Settings, type Shot } from "../lib/api";
 
@@ -15,7 +16,7 @@ const fig = $("fig"), bubble = $("bubble"), btxt = $("btxt"), acts = $("acts");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let look: Record<string, unknown> = { ...DEF };
-let S: Settings = { scope: null, voice: false, askCloud: true, sound: true, model: "" };
+let S = {} as Settings;
 let state: State = "peeking", out = false, tabOpen = false, busy = false;
 let hideT = 0, typeT = 0, lastActive = Date.now(), askId = 0;
 
@@ -61,8 +62,8 @@ const rest = () => {
 
 /* ---------- speech ---------- */
 const speak = (t: string) => {
-  if (!S.voice || !("speechSynthesis" in window)) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.pitch = 1.35; u.rate = 1.05; speechSynthesis.speak(u); } catch { /* no voice on this system */ }
+  if (S.voice) void voiceSpeak(t, S);
+  else if (S.babble) babble(t);
 };
 const say = (text: string, o: { cloud?: boolean; stay?: boolean; actions?: Action[]; typed?: boolean; voice?: boolean } = {}) => {
   clearInterval(typeT); clearTimeout(hideT);
@@ -95,6 +96,7 @@ const addNote = async (t: string) => { const notes = (await get<Note[]>("notes")
 const BRAIN_OFF = inExt
   ? "My on-device brain isn't running yet. Install Ollama (on a Chromebook, in the Linux terminal), then run \"ollama pull moondream\". Or tick \"Use cloud AI\" in the ask bar."
   : "My on-device brain isn't running yet. Install Ollama (ollama.com), then run \"ollama pull qwen2.5vl\". Or tick \"Use cloud AI\" in the ask bar.";
+const NEED_BRAIN = "I need a brain to answer that. Want me to help set one up? It takes one paste in the Linux terminal.";
 const ORIGIN_BLOCKED = "Ollama is running but won't talk to Chrome yet. Set OLLAMA_ORIGINS=chrome-extension://* for Ollama and restart it (the README has the exact steps).";
 
 const think = async (msg: AskMsg) => {
@@ -161,12 +163,41 @@ const think = async (msg: AskMsg) => {
     setState("sleepy", false);
     if (err === "ollama-off") say(BRAIN_OFF, { stay: true, actions: [{ label: "Got it", run: hush }] });
     else if (err === "no-model") say("Ollama is running, but I need a model that can see pictures. Run \"ollama pull qwen2.5vl\" and ask me again.", { stay: true, actions: [{ label: "Got it", run: hush }] });
+    else if (err === "no-brain") say(NEED_BRAIN, { stay: true, actions: [{ label: "Set up my brain", run: () => { hush(); void call("open_tab", { section: "privacy" }); } }, { label: "Not now", run: hush }] });
+    else if (err === "nano-downloadable") offerDownload(msg);
+    else if (err === "nano-no-images") say("Chrome's built-in brain can't look at pictures on this device. Tick \"Cloud\" for this one, or set up Ollama in Privacy.", { stay: true, actions: [{ label: "Got it", run: hush }] });
     else if (err === "ollama-origin") say(ORIGIN_BLOCKED, { stay: true, actions: [{ label: "Got it", run: hush }] });
     else if (err === "no-key") say(`To use cloud AI, add your Anthropic API key in Privacy. It stays in ${KEY_HOME}.`, { stay: true, actions: [{ label: "Open Privacy", run: () => { hush(); void call("open_tab", { section: "privacy" }); } }] });
     else { setState("idle"); say(err); }
   } finally {
     if (id === askId) busy = false;
   }
+};
+
+/* ---------- Chrome's built-in AI: ask before the one-time download ---------- */
+const offerDownload = (msg: AskMsg) => {
+  setState("listening");
+  say("Chrome can give me a brain that lives right on this device. It's a one-time download, and nothing you ask ever leaves your computer. Can I download it?", {
+    stay: true,
+    actions: [
+      { label: "Yes, download it", run: () => void downloadBrain(msg) },
+      { label: "Not now", run: hush },
+    ],
+  });
+};
+const downloadBrain = async (msg: AskMsg) => {
+  busy = true; setState("thinking");
+  say("Downloading my brain... 0%", { stay: true, voice: false, typed: false });
+  const stop = await on<number>("pip:brain-progress", (f) => say(`Downloading my brain... ${Math.round(f * 100)}%`, { stay: true, voice: false, typed: false }));
+  try {
+    await call("brain_download");
+    busy = false; setState("excited");
+    say("Brain downloaded! Let me answer that now.", { voice: false });
+    setTimeout(() => void think({ ...msg, shots: [] }), 1200);
+  } catch (e) {
+    busy = false; setState("sleepy", false);
+    say(`The download didn't work: ${e}. Make sure you have about 22 GB free, then try again.`, { stay: true, actions: [{ label: "Okay", run: hush }] });
+  } finally { stop(); }
 };
 
 const trash = async (name: string) => {

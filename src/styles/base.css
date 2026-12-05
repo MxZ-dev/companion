@@ -71,3 +71,13 @@ input[type=text],input[type=password],input:not([type]),select,textarea{font:15p
 @keyframes fade{0%,100%{opacity:.25}50%{opacity:1}}
 @keyframes zf{0%{transform:translate(0,0);opacity:0}20%{opacity:.9}100%{transform:translate(14px,-30px);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* brain setup card (src/ui/brainSetup.ts) */
+.cmd{display:flex;gap:6px;align-items:flex-start;background:var(--ink);color:#fff;border-radius:12px;padding:8px 8px 8px 10px}
+.cmd code{flex:1;font:12px/1.4 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;max-height:84px;overflow:auto;user-select:all}
+.cmd .btn{background:#fff;color:var(--ink);flex:none}
+.howto{margin:0;padding-left:20px;display:grid;gap:4px;font-size:13px}
+.howto li{display:list-item}
+.pbar{height:10px;border-radius:999px;background:var(--soft);overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.brain{display:grid;gap:8px;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--ink)}
