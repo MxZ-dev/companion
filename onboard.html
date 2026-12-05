@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set up Pip</title>
+<style>
+html,body{height:100%;overflow:hidden}
+body{padding:14px;display:grid;place-items:center}
+.onb{width:100%;padding:26px 28px;display:grid;gap:14px}
+.hero{display:flex;gap:16px;align-items:center}
+.hero .orb{width:110px;flex:none}.hero svg{width:100%;height:auto;overflow:visible}
+h3{font-size:28px}
+p{color:#5d5463;font-size:15px}
+.opts{display:grid;gap:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}
+li{display:flex;gap:10px;align-items:flex-start}
+li svg{width:18px;height:18px;flex:none;margin-top:2px}
+.steps{display:flex;gap:6px;align-items:center}
+.steps i{width:8px;height:8px;border-radius:50%;background:#e4dbe8}.steps i.on{width:22px;border-radius:4px;background:var(--ink)}
+.steps .sp{flex:1}
+.note{font-size:13px;color:var(--muted)}
+.drag{position:absolute;inset:0 0 auto;height:18px}
+</style>
+</head>
+<body>
+<div class="drag" data-tauri-drag-region></div>
+<div class="onb card" id="onb" role="dialog" aria-modal="true" aria-label="Set up Pip"></div>
+<script type="module" src="/src/pages/onboard.ts"></script>
+</body>
+</html>

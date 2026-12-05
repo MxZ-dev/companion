@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pip's tab</title>
+<style>
+html,body{height:100%;overflow:hidden}
+body{padding:10px}
+#tab{height:100%;display:flex;flex-direction:column;overflow:hidden}
+.th{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+.th .orb{width:40px;flex:none}.th .orb svg{width:100%;height:auto;overflow:visible}
+.th b{font:600 20px Fredoka,sans-serif;display:block}
+.th small{display:block;color:var(--muted);font-size:12px}
+.x{margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;background:var(--soft);cursor:pointer;display:grid;place-items:center;color:var(--ink);font-size:15px}
+.tabs{display:flex;gap:4px;padding:6px 12px 10px;overflow-x:auto;scrollbar-width:none;flex:none}
+.tabs button{flex:none;font:700 13px Nunito,sans-serif;padding:7px 11px;border-radius:999px;border:0;background:var(--soft);color:#5d5463;cursor:pointer;display:flex;gap:5px;align-items:center}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.tabs .n{font-size:11px;min-width:18px;padding:0 5px;border-radius:999px;background:var(--acc);color:#fff}
+.tbody{flex:1;overflow:auto;padding:4px 14px 16px;display:grid;gap:10px;align-content:start;user-select:text}
+.add{display:flex;gap:6px}.add input{flex:1}
+.item{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.item .t{flex:1;font-size:14px;overflow-wrap:anywhere}
+.item small{display:block;color:var(--muted);font-size:12px}
+.del{border:0;background:none;color:#a99fae;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px}
+.del:hover{color:var(--danger)}
+.timer{font:600 26px Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.item input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);margin-top:2px}
+.done .t{text-decoration:line-through;color:#a99fae}
+.snips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.snip{border-radius:14px;border:2px solid var(--line);background:var(--field);padding:6px;cursor:pointer;text-align:left;font:inherit;color:inherit;display:grid;gap:4px}
+.snip[aria-pressed=true]{border-color:var(--acc)}
+.snip img,.cmp img{width:100%;height:92px;object-fit:cover;border-radius:9px;background:var(--line);display:block}
+.snip small{font-size:12px;color:#5d5463;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snip .row{display:flex;justify-content:space-between;align-items:center}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cmp img{height:120px}
+.verdict{background:var(--ink);color:#fff;border-radius:14px;padding:12px;font-size:14px;white-space:pre-wrap}
+.verdict b{font-family:Fredoka,sans-serif;font-weight:600}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.swc{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px var(--line);cursor:pointer}
+.swc[aria-pressed=true]{box-shadow:0 0 0 3px var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:700 13px Nunito,sans-serif;padding:6px 11px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.preview{display:grid;place-items:center;background:linear-gradient(170deg,#c4e6ff,#ffdbe7);border-radius:18px;height:150px}
+.preview svg{height:136px;width:auto;overflow:visible}
+.confirm{background:#fff1f3;border:1.5px solid #ffc2cf;border-radius:14px;padding:12px;display:grid;gap:8px;font-size:14px}
+.status{font-size:13px;display:flex;gap:8px;align-items:center}
+.status i{width:9px;height:9px;border-radius:50%;background:#c9c0cc;flex:none}.status i.on{background:#3cbf7f}
+</style>
+</head>
+<body>
+<aside id="tab" class="card" aria-label="Pip's tab">
+  <div class="th"><span class="orb" id="thOrb"></span><div><b id="thName">Pip</b><small>Your notes, reminders and snips</small></div><button class="x" id="tabX" aria-label="Close tab">&#x2715;</button></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tbody" id="tbody"></div>
+</aside>
+<script type="module" src="/src/pages/tab.ts"></script>
+</body>
+</html>

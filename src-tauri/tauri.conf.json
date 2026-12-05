@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Pip",
+  "version": "0.1.0",
+  "identifier": "app.pip.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "macOSPrivateApi": true,
+    "windows": [
+      { "label": "pip", "url": "pip.html", "title": "Pip", "width": 460, "height": 400,
+        "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true,
+        "resizable": false, "shadow": false, "focus": false, "visibleOnAllWorkspaces": true },
+      { "label": "tab", "url": "tab.html", "title": "Pip's tab", "width": 380, "height": 600,
+        "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true,
+        "resizable": false, "shadow": false, "visible": false },
+      { "label": "ask", "url": "ask.html", "title": "Ask Pip", "width": 640, "height": 300,
+        "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true,
+        "resizable": false, "shadow": false, "visible": false },
+      { "label": "snip", "url": "snip.html", "title": "Snip", "width": 800, "height": 600,
+        "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true,
+        "resizable": false, "shadow": false, "visible": false },
+      { "label": "onboard", "url": "onboard.html", "title": "Set up Pip", "width": 600, "height": 560,
+        "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": false,
+        "resizable": false, "shadow": false, "visible": false }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "A tiny private desktop buddy",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": { "minimumSystemVersion": "12.3" }
+  }
+}

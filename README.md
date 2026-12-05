@@ -1,0 +1,73 @@
+# Pip
+
+Pip is a small, private desktop buddy. It floats at the edge of your screen, keeps your notes, reminders and timers, and tells you what it thinks about whatever you show it. It runs on macOS, Windows and Linux.
+
+- **Ask** with <kbd>Alt</kbd> + <kbd>B</kbd>. Try "set a 10 minute timer", "remind me to drink water at 3pm", "note: buy cake" or "put old-draft.docx in the trash". You can also just ask it a question.
+- **Snip** with <kbd>Alt</kbd> + <kbd>S</kbd>. Drag a box over part of the screen, then choose Ask Pip, Save to tab or Cancel.
+- **Click Pip** to open its tab, which holds Notes, Reminders, Snips, Compare, Look and Privacy. Drag Pip to move it, and double-click to dock it back to the edge.
+- On desktops where global hotkeys don't work, such as many Wayland setups, use the tray icon.
+
+## Privacy
+
+- **First launch** asks whether Pip may talk out loud and what it may see: only snips, one window, or the whole screen. Until you finish this setup, Pip can't capture anything. The Rust side enforces this, not just the UI (see `src-tauri/src/capture.rs`).
+- **Screenshots** stay in memory and are dropped right after Pip looks, unless you press **Save to tab**.
+- **The brain is local:** it runs on [Ollama](https://ollama.com) on your computer.
+- **Cloud AI (Claude) is opt-in for each question.** Pip asks before it sends anything, and only that one question (plus the snip or screenshot it's about) is sent.
+- **Your Anthropic API key** is kept in the OS keychain. It is never written to disk by Pip, and it is never sent back to the UI.
+- **Trashing a file** always shows a native confirmation first. On Windows and Linux you can undo it from Pip's bubble.
+- **Forget everything** (in Privacy) deletes notes, reminders, saved snips and the API key.
+
+## Setting up the brain
+
+1. Install Ollama from https://ollama.com.
+2. Pull a model that can see pictures:
+
+   ```bash
+   ollama pull qwen2.5vl
+   ```
+
+   Smaller options are `gemma3:4b` and `moondream`. You can pick the model in the Privacy section of Pip's tab.
+3. *(Optional)* For cloud answers, create an API key at https://console.anthropic.com and paste it in **Privacy > Cloud AI**. Cloud requests use `claude-opus-5-5` at low effort.
+
+## Developing
+
+You need Node 22 and Rust (stable). On Linux you also need the [Tauri system libraries](https://tauri.app/start/prerequisites/) plus `libxdo-dev libpipewire-0.3-dev libgbm-dev`.
+
+```bash
+npm install
+```
+
+```bash
+npm run tauri dev
+```
+
+To run the tests:
+
+```bash
+npx vitest run && cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+You can also run `npm run dev` and open `http://localhost:1420/pip.html` (or `tab.html`, `ask.html`, `snip.html` or `onboard.html`) in a normal browser. Without Tauri, the windows use a small mock backend and talk to each other through `BroadcastChannel`.
+
+### Layout
+
+| Path | What it is |
+|---|---|
+| `pip.html`, `src/pages/pip.ts` | The floating character: states, bubble, effects, reminders, request router |
+| `tab.html`, `src/pages/tab.ts` | Edge tab: notes, reminders, snips, compare, look, privacy |
+| `ask.html`, `src/pages/ask.ts` | The Alt+B ask bar, with cloud consent |
+| `snip.html`, `src/pages/snip.ts` | The Alt+S overlay |
+| `onboard.html`, `src/pages/onboard.ts` | First-launch setup |
+| `src/character/draw.js` | SVG character renderer (orb and figure, 9 moods, customisation) |
+| `src/fx/` | Canvas particles and Mixkit sounds (`public/sounds`) |
+| `src/lib/brain.ts` | Offline intent parsing: timers, reminders, alarms, notes, trash |
+| `src-tauri/src/` | Rust: storage, capture with scope checks, Ollama and Claude, trash, keychain, windows, hotkeys, tray |
+
+## Platform notes
+
+- **macOS:** the first capture triggers the Screen Recording permission prompt.
+- **Linux (Wayland):** global hotkeys and screen capture depend on the compositor. Use the tray menu if hotkeys don't fire. X11 works fully.
+- **Linux (speech):** WebKitGTK may not have a speech voice, so voice mode can be silent there.
+- **Builds:** CI (`.github/workflows/build.yml`) builds unsigned installers for all three systems.
+
+Sound effects are from [Mixkit](https://mixkit.co) under the Mixkit Sound Effects Free License.

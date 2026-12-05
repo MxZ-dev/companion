@@ -1,0 +1,94 @@
+// One door to the Rust side. In a plain browser (tests, design work) it falls back
+// to a small mock so every window can still be opened and clicked through.
+
+import { invoke } from "@tauri-apps/api/core";
+import { emit as tEmit, listen as tListen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export const inTauri = "__TAURI_INTERNALS__" in window;
+
+export type Shot = { id: number; thumb: string };
+export type Settings = { scope: "snip" | "window" | "screen" | null; voice: boolean; askCloud: boolean; sound: boolean; model: string };
+export type Rem = { id: number; t: string; due: number; kind: "rem" | "alarm" | "timer"; done: boolean; fired?: boolean };
+export type Note = { id: number; t: string; at: number };
+export type Snip = { id: number; file: string; label: string; at: number; thumb?: string };
+export type AskMsg = { q: string; cloud: boolean; shots?: number[]; files?: string[]; forCompare?: boolean };
+
+const DEFAULTS: Record<string, unknown> = {
+  settings: { scope: null, voice: false, askCloud: true, sound: true, model: "" },
+  look: {},
+  notes: [],
+  rems: [],
+  snips: [],
+};
+
+/* ---------- browser mock ---------- */
+const bc = inTauri ? null : new BroadcastChannel("pip-mock");
+const mockGet = (k: string) => {
+  try {
+    const v = localStorage.getItem("pipmock." + k);
+    return v ? JSON.parse(v) : structuredClone(DEFAULTS[k] ?? null);
+  } catch {
+    return structuredClone(DEFAULTS[k] ?? null);
+  }
+};
+const mockHandlers: Record<string, (a: any) => unknown> = {
+  db_get: (a) => mockGet(a.key),
+  db_set: (a) => {
+    localStorage.setItem("pipmock." + a.key, JSON.stringify(a.value));
+    bc?.postMessage({ event: "pip:data", payload: a.key });
+  },
+  forget_everything: () => {
+    for (const k of ["notes", "rems", "snips", "look"]) localStorage.removeItem("pipmock." + k);
+    bc?.postMessage({ event: "pip:data", payload: "all" });
+  },
+  has_api_key: () => !!localStorage.getItem("pipmock.key"),
+  set_api_key: (a) => localStorage.setItem("pipmock.key", a.key),
+  remove_api_key: () => localStorage.removeItem("pipmock.key"),
+  ollama_status: () => ({ running: false, models: [] }),
+  ask_local: () => Promise.reject("ollama-off"),
+  ask_cloud: () => Promise.reject("no-key"),
+  snip_capture: () => ({ id: Date.now(), thumb: "" }),
+  capture_for_question: () => Promise.reject("Not available in the browser preview."),
+  save_shot: () => `mock-${Date.now()}.png`,
+  saved_snip_url: () => "",
+  find_files: () => [],
+  trash_file: () => false,
+  shortcut_names: () => ["Alt+B", "Alt+S"],
+  shots_from_saved: (a) => a.files.map((_: string, i: number) => i + 1),
+};
+
+export async function call<T = unknown>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (inTauri) return invoke<T>(cmd, args);
+  const h = mockHandlers[cmd];
+  return (h ? await h(args) : undefined) as T;
+}
+
+export async function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
+  if (inTauri) return tListen<T>(event, (e) => cb(e.payload));
+  const fn = (m: MessageEvent) => m.data?.event === event && cb(m.data.payload);
+  bc!.addEventListener("message", fn);
+  return () => bc!.removeEventListener("message", fn);
+}
+
+export async function send(event: string, payload?: unknown) {
+  if (inTauri) return tEmit(event, payload);
+  bc!.postMessage({ event, payload });
+}
+
+/* ---------- data helpers ---------- */
+export const get = <T>(key: string) => call<T>("db_get", { key });
+export const put = (key: string, value: unknown) => call("db_set", { key, value });
+export const settings = async () => ({ ...(DEFAULTS.settings as Settings), ...(await get<Settings>("settings")) });
+export const saveSettings = async (patch: Partial<Settings>) => put("settings", { ...(await settings()), ...patch });
+export const newId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
+
+export const esc = (t: unknown) =>
+  String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+export const hideSelf = (label: string) => call("hide_window", { label });
+
+export const SCOPES: [NonNullable<Settings["scope"]>, string, string][] = [
+  ["snip", "Only what I snip", "Pip sees nothing until you drag a box. Most private."],
+  ["window", "One window", "Only the window you were using when you asked."],
+  ["screen", "Whole screen", "Pip can look at the whole screen when you ask about it."],
+];

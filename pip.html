@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pip</title>
+<style>
+html,body{width:100%;height:100%;overflow:hidden}
+.fig{position:absolute;right:-56px;bottom:26px;width:150px;transform:rotate(-12deg);transition:right .5s cubic-bezier(.3,1.25,.5,1),transform .5s cubic-bezier(.3,1.25,.5,1);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
+.fig.out{right:10px;transform:none}
+.fig svg{display:block;width:100%;height:auto;overflow:visible;filter:drop-shadow(0 8px 14px #2a253033)}
+.bubble{position:absolute;right:168px;bottom:150px;max-width:270px;background:#fff;color:#2a2530;border-radius:20px;padding:10px 16px 12px;box-shadow:0 14px 30px -12px #2a253088,0 0 0 1px #2a25300d;font-size:15px;user-select:text;max-height:300px;overflow:auto}
+.bubble .who{display:flex;gap:8px;align-items:center;font:600 13px Fredoka,sans-serif;color:var(--acc-ink)}
+.bubble .who em{font:700 11px Nunito,sans-serif;color:var(--muted);font-style:normal;padding:1px 7px;border-radius:999px;background:var(--soft)}
+.bubble .who em.cloud{background:#e6f0ff;color:#2d5fa8}
+.bubble .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.bubble .acts .btn{padding:6px 10px;font-size:12px}
+.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="bubble" id="bubble" hidden aria-live="polite"><span class="who"><span id="who">Pip</span><em id="brain">on this computer</em></span><span id="btxt"></span><div class="acts" id="acts" hidden></div></div>
+<div class="fig" id="fig" role="button" tabindex="0" aria-label="Open Pip's tab"></div>
+<canvas class="fx" id="fx" aria-hidden="true"></canvas>
+<script type="module" src="/src/pages/pip.ts"></script>
+</body>
+</html>

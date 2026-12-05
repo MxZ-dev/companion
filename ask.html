@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask Pip</title>
+<style>
+html,body{height:100%;overflow:hidden}
+body{padding:12px 18px 40px}
+.ask{padding:14px}
+form{display:flex;gap:8px;align-items:center}
+#q{flex:1;font-size:18px;padding:12px 14px;border-radius:16px}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.sugs button{font:700 13px Nunito,sans-serif;border:1.5px solid #ece3ef;background:#fff;border-radius:999px;padding:6px 11px;cursor:pointer;color:var(--ink)}
+.sugs button:hover{border-color:var(--ink)}
+.foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--muted);gap:10px}
+.foot label{display:flex;gap:6px;align-items:center;cursor:pointer;white-space:nowrap}
+.foot .safe{background:none;padding:0}
+.consent{margin-top:10px;background:#f2f6ff;border:1.5px solid #cddcff;border-radius:14px;padding:12px;display:grid;gap:6px;font-size:14px}
+.consent .row{display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<div class="ask card" id="ask">
+  <form id="f"><input id="q" placeholder="Ask Pip anything..." autocomplete="off" aria-label="Ask Pip"><button class="btn" type="submit">Ask</button></form>
+  <div class="sugs" id="sugs"></div>
+  <div class="consent" id="consent" hidden>
+    <b id="cTitle">Send this question to cloud AI?</b><span id="cBody"></span>
+    <div class="row"><button class="btn ghost" id="cNo" type="button">Keep it local</button><button class="btn" id="cYes" type="button">Send it</button></div>
+  </div>
+  <div class="foot"><span class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="mode">Answered on this computer. Nothing leaves it.</span></span><label><input type="checkbox" id="cloud"> Use cloud AI for this one</label></div>
+</div>
+<script type="module" src="/src/pages/ask.ts"></script>
+</body>
+</html>

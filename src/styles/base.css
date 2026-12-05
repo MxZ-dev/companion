@@ -1,0 +1,73 @@
+/* Shared look for every Pip window. Fonts are bundled, so no network is needed. */
+@import "@fontsource/fredoka/500.css";
+@import "@fontsource/fredoka/600.css";
+@import "@fontsource/nunito/400.css";
+@import "@fontsource/nunito/700.css";
+
+:root{--ink:#2a2530;--muted:#7a6f80;--line:#efe6f1;--soft:#f3eef5;--field:#fbf8fc;--acc:#ff6f91;--acc-ink:#c9365f;--danger:#ff3b5c;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:transparent;color:var(--ink);font:15px/1.45 Nunito,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;letter-spacing:-.02em;margin:0;text-wrap:balance}
+p{margin:0}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc-ink);outline-offset:2px}
+kbd{font:700 12px Nunito,sans-serif;padding:1px 6px;border-radius:6px;border:1.5px solid currentColor;opacity:.8}
+.card{background:#fff;border-radius:24px;box-shadow:0 24px 50px -20px #2a253080,0 0 0 1px #2a25300f}
+.btn{font:700 13px Nunito,sans-serif;border:0;border-radius:12px;padding:9px 13px;background:var(--ink);color:#fff;cursor:pointer;transition:transform .1s,background-color .15s}
+.btn:active{transform:scale(.96)}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.danger{background:var(--danger)}
+.btn:disabled{opacity:.5;cursor:default}
+input[type=text],input[type=password],input:not([type]),select,textarea{font:15px Nunito,sans-serif;border:1.5px solid #e9e0ec;border-radius:12px;padding:8px 10px;background:var(--field);color:var(--ink);user-select:text}
+.lbl{font:700 12px Nunito,sans-serif;color:var(--muted)}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:var(--field);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.opt[aria-checked=true]{border-color:var(--ink);background:#fff}
+.opt .dot{width:16px;height:16px;border-radius:50%;border:2px solid #b9aebf;flex:none;margin-top:2px}
+.opt[aria-checked=true] .dot{border:5px solid var(--ink)}
+.opt b{display:block;font-size:14px}.opt small{display:block;font-size:12px;color:var(--muted)}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.tog{width:46px;height:28px;border-radius:999px;border:0;background:#dcd2e0;position:relative;cursor:pointer;flex:none;transition:background-color .2s}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.tog[aria-checked=true]{background:var(--ink)}.tog[aria-checked=true]::after{transform:translateX(18px)}
+.safe{display:flex;gap:8px;align-items:center;font-size:12px;color:#5d5463;background:var(--soft);border-radius:12px;padding:8px 10px}
+.safe svg{width:16px;height:16px;flex:none}
+
+/* character animation (shared with the character sheet) */
+.bod{transform-box:view-box;transform-origin:100px 250px}
+.hd{transform-box:view-box;transform-origin:100px 140px}
+.st-idle .bod,.st-peeking .bod,.st-teaching .bod,.st-listening .bod,.st-thinking .bod{animation:bob 3.2s ease-in-out infinite}
+.st-talking .bod{animation:bob 1.4s ease-in-out infinite}
+.st-excited .bod{animation:jump .8s cubic-bezier(.3,.7,.4,1) infinite}
+.st-sleepy .bod{animation:breathe 4s ease-in-out infinite}
+.st-happy .bod{animation:sway 1.4s ease-in-out infinite}
+.st-thinking .hd{animation:tilt 3s ease-in-out infinite}
+.st-sleepy .hd{transform:rotate(9deg) translateY(3px)}
+.st-listening .hd{transform:rotate(-6deg)}
+.squish .bod{animation:squish .45s ease-out!important}
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 4.6s infinite}
+.mt{transform-box:fill-box;transform-origin:center;animation:talk .2s ease-in-out infinite alternate}
+.wv{animation:wave .5s ease-in-out infinite alternate}
+.gst{animation:gest 1.2s ease-in-out infinite alternate}
+.glow{transform-box:fill-box;transform-origin:center;animation:pulse 1.6s ease-in-out infinite}
+.dot{animation:fade 1.5s infinite}
+.hf{animation:hf 2.6s ease-in-out infinite}
+.hw{animation:hw .45s ease-in-out infinite alternate}
+.hg{animation:hg 1s ease-in-out infinite alternate}
+.zz{animation:zf 3s ease-in infinite}
+@keyframes hf{50%{transform:translateY(-5px)}}
+@keyframes hw{from{transform:translate(-5px,2px)}to{transform:translate(6px,-7px)}}
+@keyframes hg{from{transform:translate(0,0)}to{transform:translate(6px,-8px)}}
+@keyframes bob{50%{transform:translateY(-7px)}}
+@keyframes jump{0%,100%{transform:translateY(0) scale(1.05,.95)}18%{transform:translateY(0) scale(.97,1.04)}50%{transform:translateY(-26px)}85%{transform:translateY(0) scale(1.04,.96)}}
+@keyframes breathe{50%{transform:scale(1.02,.98)}}
+@keyframes sway{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes tilt{50%{transform:rotate(-6deg)}}
+@keyframes squish{30%{transform:scale(1.12,.86)}60%{transform:scale(.95,1.07)}100%{transform:scale(1)}}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes talk{from{transform:scaleY(.35)}}
+@keyframes wave{from{transform:rotate(-22deg)}to{transform:rotate(18deg)}}
+@keyframes gest{from{transform:rotate(-12deg)}to{transform:rotate(10deg)}}
+@keyframes pulse{0%,100%{transform:scale(.95);opacity:.4}50%{transform:scale(1.05);opacity:.85}}
+@keyframes fade{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes zf{0%{transform:translate(0,0);opacity:0}20%{opacity:.9}100%{transform:translate(14px,-30px);opacity:0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
