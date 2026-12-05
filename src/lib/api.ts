@@ -1,10 +1,15 @@
-// One door to the Rust side. In a plain browser (tests, design work) it falls back
-// to a small mock so every window can still be opened and clicked through.
+// One door to the backend. Three backends share it:
+// - Tauri: the Rust side of the desktop app.
+// - Chrome extension: src/ext/backend.ts, running inside the extension's own frames.
+// - Plain browser (tests, design work): a small mock so every window can still be clicked through.
 
 import { invoke } from "@tauri-apps/api/core";
 import { emit as tEmit, listen as tListen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export const inTauri = "__TAURI_INTERNALS__" in window;
+export const inExt = !inTauri && typeof chrome !== "undefined" && !!chrome.runtime?.id;
+/** In the extension, each frame knows which browser tab it lives in (the content script puts it in the URL). */
+export const extTab = Number(new URLSearchParams(location.hash.slice(1)).get("tab") ?? -1);
 
 export type Shot = { id: number; thumb: string };
 export type Settings = { scope: "snip" | "window" | "screen" | null; voice: boolean; askCloud: boolean; sound: boolean; model: string };
@@ -22,7 +27,7 @@ const DEFAULTS: Record<string, unknown> = {
 };
 
 /* ---------- browser mock ---------- */
-const bc = inTauri ? null : new BroadcastChannel("pip-mock");
+const bc = inTauri || inExt ? null : new BroadcastChannel("pip-mock");
 const mockGet = (k: string) => {
   try {
     const v = localStorage.getItem("pipmock." + k);
@@ -57,14 +62,36 @@ const mockHandlers: Record<string, (a: any) => unknown> = {
   shots_from_saved: (a) => a.files.map((_: string, i: number) => i + 1),
 };
 
+/* ---------- chrome extension ---------- */
+// Events travel as runtime messages tagged with the tab they belong to, so Pip in one tab
+// never reacts to another. Web pages can't send or read these messages.
+type Listener = (payload: any) => void;
+const local = new Map<string, Set<Listener>>();
+const GLOBAL_EVENTS = new Set(["pip:data", "pip:onboarded"]);
+export const emitLocal = (event: string, payload?: unknown) => local.get(event)?.forEach((cb) => cb(payload));
+if (inExt) {
+  // tell the content script this frame is listening, so it can send the "open" event
+  const label = location.pathname.replace(/^.*\//, "").replace(/\.html$/, "");
+  if (extTab >= 0) setTimeout(() => chrome.tabs.sendMessage(extTab, { t: "ready", label }).catch(() => {}), 0);
+  chrome.runtime.onMessage.addListener((m: any) => {
+    if (m?.t === "ev" && (m.tab === "all" || m.tab === extTab)) emitLocal(m.event, m.payload);
+  });
+}
+
 export async function call<T = unknown>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
   if (inTauri) return invoke<T>(cmd, args);
+  if (inExt) return (await import("../ext/backend")).handle(cmd, args) as Promise<T>;
   const h = mockHandlers[cmd];
   return (h ? await h(args) : undefined) as T;
 }
 
 export async function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
   if (inTauri) return tListen<T>(event, (e) => cb(e.payload));
+  if (inExt) {
+    if (!local.has(event)) local.set(event, new Set());
+    local.get(event)!.add(cb);
+    return () => void local.get(event)!.delete(cb);
+  }
   const fn = (m: MessageEvent) => m.data?.event === event && cb(m.data.payload);
   bc!.addEventListener("message", fn);
   return () => bc!.removeEventListener("message", fn);
@@ -72,6 +99,10 @@ export async function on<T>(event: string, cb: (payload: T) => void): Promise<Un
 
 export async function send(event: string, payload?: unknown) {
   if (inTauri) return tEmit(event, payload);
+  if (inExt) {
+    emitLocal(event, payload);
+    return void chrome.runtime.sendMessage({ t: "ev", tab: GLOBAL_EVENTS.has(event) ? "all" : extTab, event, payload }).catch(() => {});
+  }
   bc!.postMessage({ event, payload });
 }
 
@@ -87,8 +118,16 @@ export const esc = (t: unknown) =>
 
 export const hideSelf = (label: string) => call("hide_window", { label });
 
-export const SCOPES: [NonNullable<Settings["scope"]>, string, string][] = [
-  ["snip", "Only what I snip", "Pip sees nothing until you drag a box. Most private."],
-  ["window", "One window", "Only the window you were using when you asked."],
-  ["screen", "Whole screen", "Pip can look at the whole screen when you ask about it."],
-];
+export const SCOPES: [NonNullable<Settings["scope"]>, string, string][] = inExt
+  ? [
+      ["snip", "Only what I snip", "Pip sees nothing until you drag a box. Most private."],
+      ["window", "This tab", "Only the web page you're looking at, when you ask about it."],
+    ]
+  : [
+      ["snip", "Only what I snip", "Pip sees nothing until you drag a box. Most private."],
+      ["window", "One window", "Only the window you were using when you asked."],
+      ["screen", "Whole screen", "Pip can look at the whole screen when you ask about it."],
+    ];
+
+/** Where the API key lives, in words for the UI. */
+export const KEY_HOME = inExt ? "this browser's extension storage" : "your system keychain";

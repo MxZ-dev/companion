@@ -17,6 +17,59 @@ Pip is a small, private desktop buddy. It floats at the edge of your screen, kee
 - **Trashing a file** always shows a native confirmation first. On Windows and Linux you can undo it from Pip's bubble.
 - **Forget everything** (in Privacy) deletes notes, reminders, saved snips and the API key.
 
+## On a Chromebook: the Chrome extension
+
+On a Chromebook, use the Chrome extension instead of the desktop app. It sits on your web pages, uses Chrome's own shortcuts, and can see the tab you're on. You get the same character, tab, notes, reminders, timers, snips, Compare and cloud AI. It can't trash files.
+
+### Install it
+
+1. Download **pip-chrome-extension** from the latest [build run](https://github.com/MxZ-dev/companion/actions) (scroll to **Artifacts**) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the unzipped folder, the one that contains `manifest.json`.
+4. Pip's setup page opens. Pip then appears in the corner of every normal web page. Pages you already had open need a reload.
+
+To use Pip:
+- Press **Alt + B** to ask and **Alt + S** to snip. You can change these at `chrome://extensions/shortcuts`.
+- Or click Pip's icon in the toolbar.
+- Click Pip to open its tab. Drag Pip to move it, and double-click to put it back in the corner.
+
+### Give it a brain (optional)
+
+1. Turn on Linux under **Settings → About ChromeOS → Developers**.
+2. In the Linux **Terminal**, install Ollama and a small model that can see pictures:
+
+   ```bash
+   curl -fsSL https://ollama.com/install.sh | sh
+   ```
+
+   ```bash
+   ollama pull moondream
+   ```
+
+3. Let Chrome talk to Ollama, then restart Ollama:
+
+   ```bash
+   sudo mkdir -p /etc/systemd/system/ollama.service.d
+   ```
+
+   ```bash
+   printf '[Service]\nEnvironment="OLLAMA_ORIGINS=chrome-extension://*"\n' | sudo tee /etc/systemd/system/ollama.service.d/pip.conf
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload && sudo systemctl restart ollama
+   ```
+
+Pip tries `127.0.0.1`, `localhost` and `penguin.linux.test`. **Privacy** in Pip's tab shows whether it found Ollama.
+
+### What's different from the desktop app
+
+- Chrome doesn't let extensions run on its own pages (`chrome://`, the New Tab page and the Web Store), so Pip doesn't appear there.
+- "What Pip can see" is either **only what I snip** or **this tab**. Pip can't see other apps or the whole screen.
+- Your API key is stored in the extension's storage, not a system keychain.
+- Notes, reminders and saved snips stay in this Chrome profile.
+- School or work Chromebooks may block Developer mode, and with it unpacked extensions.
+
 ## Setting up the brain
 
 1. Install Ollama from https://ollama.com.
@@ -47,6 +100,12 @@ To run the tests:
 npx vitest run && cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
+To build the Chrome extension into `extension/dist`:
+
+```bash
+npm run build:ext
+```
+
 You can also run `npm run dev` and open `http://localhost:1420/pip.html` (or `tab.html`, `ask.html`, `snip.html` or `onboard.html`) in a normal browser. Without Tauri, the windows use a small mock backend and talk to each other through `BroadcastChannel`.
 
 ### Layout
@@ -61,6 +120,7 @@ You can also run `npm run dev` and open `http://localhost:1420/pip.html` (or `ta
 | `src/character/draw.js` | SVG character renderer (orb and figure, 9 moods, customisation) |
 | `src/fx/` | Canvas particles and Mixkit sounds (`public/sounds`) |
 | `src/lib/brain.ts` | Offline intent parsing: timers, reminders, alarms, notes, trash |
+| `src/ext/`, `extension/` | Chrome extension: backend that stands in for Rust, content script (window manager), service worker, manifest |
 | `src-tauri/src/` | Rust: storage, capture with scope checks, Ollama and Claude, trash, keychain, windows, hotkeys, tray |
 
 ## Platform notes

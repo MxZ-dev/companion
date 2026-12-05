@@ -21,6 +21,21 @@ jobs:
       - run: npm run build
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
+  extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx vitest run
+      - run: npm run build:ext
+      # unzip this and pick the folder in chrome://extensions > Load unpacked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pip-chrome-extension
+          path: extension/dist
+
   bundle:
     needs: test
     strategy:

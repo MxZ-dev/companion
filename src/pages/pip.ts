@@ -5,7 +5,7 @@ import { DEF, figSvg } from "../character/draw.js";
 import { particles } from "../fx/particles";
 import { play, setSound } from "../fx/sound";
 import { understand, fmtDuration, fmtWhen } from "../lib/brain";
-import { call, on, send, get, put, settings, newId, inTauri, type AskMsg, type Rem, type Note, type Settings, type Shot } from "../lib/api";
+import { call, on, send, get, put, settings, newId, inTauri, inExt, KEY_HOME, type AskMsg, type Rem, type Note, type Settings, type Shot } from "../lib/api";
 
 type State = "idle" | "thinking" | "talking" | "excited" | "happy" | "sleepy" | "listening" | "peeking" | "teaching";
 type Action = { label: string; run: () => void };
@@ -92,7 +92,10 @@ const addRem = async (r: Rem) => { const rems = (await get<Rem[]>("rems")) || []
 const addNote = async (t: string) => { const notes = (await get<Note[]>("notes")) || []; notes.unshift({ id: newId(), t, at: Date.now() }); await put("notes", notes); };
 
 /* ---------- the router ---------- */
-const BRAIN_OFF = "My on-device brain isn't running yet. Install Ollama (ollama.com), then run \"ollama pull qwen2.5vl\". Or tick \"Use cloud AI\" in the ask bar.";
+const BRAIN_OFF = inExt
+  ? "My on-device brain isn't running yet. Install Ollama (on a Chromebook, in the Linux terminal), then run \"ollama pull moondream\". Or tick \"Use cloud AI\" in the ask bar."
+  : "My on-device brain isn't running yet. Install Ollama (ollama.com), then run \"ollama pull qwen2.5vl\". Or tick \"Use cloud AI\" in the ask bar.";
+const ORIGIN_BLOCKED = "Ollama is running but won't talk to Chrome yet. Set OLLAMA_ORIGINS=chrome-extension://* for Ollama and restart it (the README has the exact steps).";
 
 const think = async (msg: AskMsg) => {
   const id = ++askId;
@@ -119,6 +122,7 @@ const think = async (msg: AskMsg) => {
         setState("happy");
         return say("Saved to your notes.");
       case "trash":
+        if (inExt) { setState("thinking"); return say("I can't touch your files from Chrome. Pip's desktop app can do that one."); }
         return await trash(intent.name);
     }
     let shots = msg.shots ?? [];
@@ -157,7 +161,8 @@ const think = async (msg: AskMsg) => {
     setState("sleepy", false);
     if (err === "ollama-off") say(BRAIN_OFF, { stay: true, actions: [{ label: "Got it", run: hush }] });
     else if (err === "no-model") say("Ollama is running, but I need a model that can see pictures. Run \"ollama pull qwen2.5vl\" and ask me again.", { stay: true, actions: [{ label: "Got it", run: hush }] });
-    else if (err === "no-key") say("To use cloud AI, add your Anthropic API key in Privacy. It stays in your system keychain.", { stay: true, actions: [{ label: "Open Privacy", run: () => { hush(); void call("open_tab", { section: "privacy" }); } }] });
+    else if (err === "ollama-origin") say(ORIGIN_BLOCKED, { stay: true, actions: [{ label: "Got it", run: hush }] });
+    else if (err === "no-key") say(`To use cloud AI, add your Anthropic API key in Privacy. It stays in ${KEY_HOME}.`, { stay: true, actions: [{ label: "Open Privacy", run: () => { hush(); void call("open_tab", { section: "privacy" }); } }] });
     else { setState("idle"); say(err); }
   } finally {
     if (id === askId) busy = false;
@@ -186,17 +191,25 @@ const notify = async (title: string, body: string) => {
   if (!ok) ok = (await n.requestPermission()) === "granted";
   if (ok) n.sendNotification({ title, body });
 };
+const ding = (line: string) => {
+  lastActive = Date.now();
+  setOut(true); setState("excited"); say(line, { stay: true, actions: [{ label: "Thanks!", run: hush }] });
+};
 const tick = async () => {
-  const rems = (await get<Rem[]>("rems")) || [];
-  const due = rems.filter((r) => !r.done && !r.fired && r.due <= Date.now());
-  if (due.length) {
-    const left = rems.filter((r) => !(r.kind === "timer" && due.includes(r))).map((r) => (due.includes(r) ? { ...r, fired: true } : r));
-    await put("rems", left);
-    const r = due[0];
-    const line = r.kind === "timer" ? `Ding! Your ${r.t} is done.` : r.kind === "alarm" ? "Wakey wakey! Your alarm is ringing." : `Reminder: ${r.t}`;
-    lastActive = Date.now();
-    setOut(true); setState("excited"); say(line, { stay: true, actions: [{ label: "Thanks!", run: hush }] });
-    void notify(String(look.name || "Pip"), line);
+  if (inExt) {
+    // in Chrome, only the Pip in the tab you're looking at rings; the service worker covers the rest
+    if (document.visibilityState === "visible") { const [line] = await call<string[]>("fire_due"); if (line) ding(line); }
+  } else {
+    const rems = (await get<Rem[]>("rems")) || [];
+    const due = rems.filter((r) => !r.done && !r.fired && r.due <= Date.now());
+    if (due.length) {
+      const left = rems.filter((r) => !(r.kind === "timer" && due.includes(r))).map((r) => (due.includes(r) ? { ...r, fired: true } : r));
+      await put("rems", left);
+      const r = due[0];
+      const line = r.kind === "timer" ? `Ding! Your ${r.t} is done.` : r.kind === "alarm" ? "Wakey wakey! Your alarm is ringing." : `Reminder: ${r.t}`;
+      ding(line);
+      void notify(String(look.name || "Pip"), line);
+    }
   }
   if (state === "peeking" && !busy && Date.now() - lastActive > 10 * 60000) { setState("sleepy"); sleepZ(); }
 };
@@ -204,14 +217,30 @@ let zT = 0;
 const sleepZ = () => { clearInterval(zT); zT = window.setInterval(() => (state === "sleepy" && !out ? fx.emit("z", 1) : clearInterval(zT)), 1400); };
 
 /* ---------- input ---------- */
-let down: { x: number; y: number } | null = null, dragged = false;
-fig.addEventListener("pointerdown", (e) => { down = { x: e.screenX, y: e.screenY }; dragged = false; });
+let down: { x: number; y: number } | null = null, dragged = false, extDrag = false;
+fig.addEventListener("pointerdown", (e) => { down = { x: e.screenX, y: e.screenY }; dragged = false; if (inExt) fig.setPointerCapture(e.pointerId); });
 fig.addEventListener("pointermove", async (e) => {
+  if (extDrag && down) {
+    // in Chrome, Pip's frame moves on the page; screen coordinates stay steady while it does
+    void call("move_pip", { dx: e.screenX - down.x, dy: e.screenY - down.y });
+    down = { x: e.screenX, y: e.screenY };
+    return;
+  }
   if (!down || dragged || Math.hypot(e.screenX - down.x, e.screenY - down.y) < 6) return;
-  dragged = true; down = null;
+  dragged = true;
+  if (inExt) { extDrag = true; return; }
+  down = null;
   if (inTauri) { const { getCurrentWindow } = await import("@tauri-apps/api/window"); void getCurrentWindow().startDragging(); }
 });
-addEventListener("pointerup", () => { down = null; });
+addEventListener("pointerup", () => { down = null; if (extDrag) { extDrag = false; hitsSoon(); } });
+if (inExt) {
+  // hand clicks back to the page as soon as the pointer leaves Pip and the bubble
+  let relT = 0;
+  addEventListener("pointermove", (e) => {
+    if (e.buttons || extDrag || (e.target as Element).closest?.("#fig,#bubble")) return;
+    if (Date.now() - relT > 150) { relT = Date.now(); void call("release_pointer"); }
+  });
+}
 fig.addEventListener("click", () => {
   if (dragged) return;
   lastActive = Date.now();
@@ -235,6 +264,7 @@ void on<boolean>("pip:tab", (open) => {
 void on<AskMsg>("pip:ask", (m) => void think(m));
 void on<{ text: string; state?: State }>("pip:say", (m) => { lastActive = Date.now(); setOut(true); if (m.state) setState(m.state); say(m.text); });
 void on<string>("pip:data", (k) => { if (k === "look" || k === "settings" || k === "all") void loadAll(); });
+void on<string>("pip:ding", ding);
 void on("pip:docked", () => setTimeout(() => fx.emit("dust", 6), 300));
 void on("pip:onboarded", async () => { await loadAll(); setOut(true); setState("excited"); say("All set! I'll wait by the edge. Click me anytime."); });
 void on("pip:no-hotkeys", () => say("Hotkeys don't work on this desktop, so use my tray icon to ask or snip.", { stay: true, actions: [{ label: "Okay", run: hush }] }));

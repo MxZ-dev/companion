@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Pip",
+  "version": "0.1.0",
+  "description": "A tiny, private buddy on your web pages: notes, reminders, timers, snips and honest opinions.",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Ask Pip", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle" }],
+  "permissions": ["storage", "unlimitedStorage", "alarms", "notifications", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "commands": {
+    "ask": { "suggested_key": { "default": "Alt+B" }, "description": "Ask Pip anything" },
+    "snip": { "suggested_key": { "default": "Alt+S" }, "description": "Snip part of the page for Pip" }
+  },
+  "web_accessible_resources": [
+    { "resources": ["pip.html", "tab.html", "ask.html", "snip.html", "assets/*", "sounds/*"], "matches": ["http://*/*", "https://*/*"] }
+  ],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
+  "minimum_chrome_version": "120"
+}

@@ -4,7 +4,7 @@ import "../styles/base.css";
 import { DEF, figSvg, PRESETS, ORBC, OACCS, FACES, BODIES, HAIRS, HAIRC, HOODC, SKINS, EYES, ACCS } from "../character/draw.js";
 import { play, setSound } from "../fx/sound";
 import { fmtDuration, fmtWhen, whenIn } from "../lib/brain";
-import { call, on, send, get, put, settings, saveSettings, newId, esc, SCOPES, type Note, type Rem, type Snip, type Settings } from "../lib/api";
+import { call, on, send, get, put, settings, saveSettings, newId, esc, SCOPES, KEY_HOME, inExt, type Note, type Rem, type Snip, type Settings } from "../lib/api";
 
 type Section = "notes" | "rems" | "snips" | "compare" | "look" | "privacy";
 const TABS: [Section, string][] = [["notes", "Notes"], ["rems", "Reminders"], ["snips", "Snips"], ["compare", "Compare"], ["look", "Look"], ["privacy", "Privacy"]];
@@ -14,7 +14,7 @@ const body = $("tbody");
 let section: Section = "notes";
 let notes: Note[] = [], rems: Rem[] = [], snips: Snip[] = [], S: Settings, look: Record<string, any> = { ...DEF };
 let picked: number[] = [], verdict: { text: string; cloud: boolean } | null = null, comparing = false;
-let confirmForget = false, confirmCloud = false, keyMsg = "", keySaved = false, brain: { running: boolean; models: string[] } = { running: false, models: [] };
+let confirmForget = false, confirmCloud = false, keyMsg = "", keySaved = false, brain: { running: boolean; models: string[]; blocked?: boolean } = { running: false, models: [] };
 const thumbs = new Map<string, string>();
 
 const load = async () => {
@@ -85,15 +85,16 @@ const render = async () => {
   }
   if (section === "privacy") {
     keySaved = await call<boolean>("has_api_key");
-    brain = await call<{ running: boolean; models: string[] }>("ollama_status");
+    brain = await call<typeof brain>("ollama_status");
     body.innerHTML = `<div class="lbl">What Pip can see</div>` +
       SCOPES.map(([k, t, d]) => `<button class="opt" role="radio" data-scope="${k}" aria-checked="${S.scope === k}"><span class="dot"></span><span><b>${t}</b><small>${d}</small></span></button>`).join("") +
       `<div class="lbl">Voice and sound</div>${tog("voice", S.voice, "Read replies out loud")}${tog("sound", S.sound, "Little sound effects")}
       <div class="lbl">On-device brain (Ollama)</div>
-      <div class="status"><i class="${brain.running ? "on" : ""}"></i>${brain.running ? `Running${brain.models.length ? `, ${brain.models.length} model${brain.models.length > 1 ? "s" : ""}` : ", no models yet"}` : "Not running. Install it from ollama.com."}</div>` +
+      <div class="status"><i class="${brain.running && !brain.blocked ? "on" : ""}"></i>${brain.blocked ? "Running, but it won't talk to Chrome yet." : brain.running ? `Running${brain.models.length ? `, ${brain.models.length} model${brain.models.length > 1 ? "s" : ""}` : ", no models yet"}` : inExt ? "Not running. On a Chromebook, install it in the Linux terminal." : "Not running. Install it from ollama.com."}</div>` +
+      (brain.blocked ? `<p class="lbl">Allow Chrome in the Linux terminal, then restart Ollama:<br><code>OLLAMA_ORIGINS=chrome-extension://*</code> (see the README).</p>` : "") +
       (brain.models.length ? `<select id="model" aria-label="Model"><option value="">Pick automatically</option>${brain.models.map((m) => `<option ${S.model === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>` : "") +
       `<div class="lbl">Cloud AI (optional)</div>${tog("askCloud", S.askCloud, "Ask me before every cloud question")}
-      <div class="add"><input type="password" id="key" placeholder="${keySaved ? "Key saved in your keychain" : "Anthropic API key"}" aria-label="Anthropic API key" autocomplete="off"><button class="btn" data-act="saveKey">Save</button>${keySaved ? `<button class="btn ghost" data-act="removeKey">Remove</button>` : ""}</div>
+      <div class="add"><input type="password" id="key" placeholder="${keySaved ? (inExt ? "Key saved in this browser" : "Key saved in your keychain") : "Anthropic API key"}" aria-label="Anthropic API key" autocomplete="off"><button class="btn" data-act="saveKey">Save</button>${keySaved ? `<button class="btn ghost" data-act="removeKey">Remove</button>` : ""}</div>
       ${keyMsg ? `<p class="lbl" role="status">${esc(keyMsg)}</p>` : ""}<div class="safe">${check}Pip's brain runs on this computer. Snips are deleted right after Pip looks, unless you press Save. Cloud AI only gets the one question you send it.</div>` +
       (confirmForget ? `<div class="confirm"><b>Forget everything?</b>This deletes all notes, reminders, timers, saved snips and your API key. It can't be undone.<div class="add"><button class="btn ghost" data-act="forgetNo" style="flex:1">Keep it</button><button class="btn danger" data-act="forgetYes" style="flex:1">Forget everything</button></div></div>` : `<button class="btn danger" data-act="forget">Forget everything</button>`);
   }
@@ -167,7 +168,7 @@ body.addEventListener("click", async (e) => {
   if (a === "saveKey") {
     const k = (document.getElementById("key") as HTMLInputElement).value.trim();
     if (!k) return;
-    try { await call("set_api_key", { key: k }); keyMsg = "Saved in your system keychain."; play("correct"); } catch (err) { keyMsg = `Couldn't save the key: ${err}`; }
+    try { await call("set_api_key", { key: k }); keyMsg = `Saved in ${KEY_HOME}.`; play("correct"); } catch (err) { keyMsg = `Couldn't save the key: ${err}`; }
     render();
   }
   if (a === "removeKey") { await call("remove_api_key"); keyMsg = "Key removed."; render(); }
